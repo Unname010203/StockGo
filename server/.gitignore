@@ -1,0 +1,9 @@
+# Thư mục
+node_modules/
+dist/
+
+# Env
+.env
+.env.local
+.env.production
+.env.development
