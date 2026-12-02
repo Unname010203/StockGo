@@ -8,4 +8,4 @@ dist/
 .env.production
 .env.development
 
-/generated/prisma
+src/generated/prisma
