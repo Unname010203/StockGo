@@ -1,19 +1,3 @@
-/*
-  Warnings:
-
-  - You are about to drop the `Post` table. If the table is not empty, all the data it contains will be lost.
-  - You are about to drop the `User` table. If the table is not empty, all the data it contains will be lost.
-
-*/
--- DropForeignKey
-ALTER TABLE "Post" DROP CONSTRAINT "Post_authorId_fkey";
-
--- DropTable
-DROP TABLE "Post";
-
--- DropTable
-DROP TABLE "User";
-
 -- CreateTable
 CREATE TABLE "users" (
     "id" SERIAL NOT NULL,
@@ -152,3 +136,8 @@ ALTER TABLE "outbound_items" ADD CONSTRAINT "outbound_items_outboundId_fkey" FOR
 
 -- AddForeignKey
 ALTER TABLE "outbound_items" ADD CONSTRAINT "outbound_items_productId_fkey" FOREIGN KEY ("productId") REFERENCES "products"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "products" ADD CONSTRAINT "products_stock_check" CHECK ("stock" >= 0);
+ALTER TABLE "products" ADD CONSTRAINT "products_price_check" CHECK ("price" >= 0);
+ALTER TABLE "inbound_items" ADD CONSTRAINT "inbound_items_quantity_check" CHECK ("quantity" > 0);
+ALTER TABLE "outbound_items" ADD CONSTRAINT "outbound_items_quantity_check" CHECK ("quantity" > 0);
