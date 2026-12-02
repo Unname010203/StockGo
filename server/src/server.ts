@@ -3,6 +3,8 @@ import helmet from "helmet";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 
+import authRouter from "./routes/authRoutes";
+
 const app = express();
 const port = 8000;
 
@@ -36,6 +38,8 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 // Routes
+app.use("/auth", authRouter);
+
 app.get("/", (req, res) => {
 	res.send("Hello World!");
 });
