@@ -70,7 +70,7 @@ export async function login(req: Request, res: Response, next: NextFunction) {
 
 	const user = await prisma.user.findUnique({
 		where: { email },
-		select: { id: true, passwordHash: true },
+		select: { id: true, passwordHash: true, name: true, email: true },
 	});
 
 	const isValid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
@@ -96,6 +96,8 @@ export async function login(req: Request, res: Response, next: NextFunction) {
 		message: "Đăng nhập thành công",
 		user: {
 			id: user.id,
+			name: user.name,
+			email: user.email,
 		},
 		accessToken: signAccessToken({ id: user.id }),
 	});

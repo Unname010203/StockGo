@@ -1,6 +1,7 @@
-import { Eye } from "lucide-react";
-import { useActionState, useEffect } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { useActionState, useEffect, useState } from "react";
 import { Link, NavLink } from "react-router";
+import clsx from "clsx";
 import useAuthStore from "../../stores/useAuthStore";
 
 async function createAccountAction(_: unknown, formData: FormData) {
@@ -21,16 +22,23 @@ async function createAccountAction(_: unknown, formData: FormData) {
 }
 
 function Register() {
-    const [state, action, isPending] = useActionState(createAccountAction, undefined);
+    const [isShowPassword, setIsShowPassword] = useState(false);
+
+    const [state, action, isPending] = useActionState(
+        createAccountAction,
+        undefined
+    );
 
     useEffect(() => {
         console.log("Data: ", state);
     }, [state]);
 
     return (
-        <div className="p-15">
+        <div className="w-full p-15">
             <h3 className="text-ink text-4xl font-bold">Tạo tài khoản</h3>
-            <p className="text-muted mt-2 text-lg">Điền thông tin để bắt đầu quản lý kho hàng.</p>
+            <p className="text-muted mt-2 text-lg">
+                Điền thông tin để bắt đầu quản lý kho hàng.
+            </p>
 
             <form action={action} className="text-ink flex flex-col gap-5 p-10">
                 <div className="flex flex-col gap-2">
@@ -62,19 +70,31 @@ function Register() {
                     <div className="relative flex">
                         <input
                             className="border-line placeholder:text-muted/60 w-full rounded-xl border-2 bg-white py-3 pr-12 pl-5"
-                            type="password"
+                            type={isShowPassword ? "text" : "password"}
                             placeholder="Tối thiểu 8 kí tự"
                             id="password"
                             name="password"
                             required
                         />
-                        <Eye className="absolute top-1/2 right-5 -translate-y-1/2" size={20} />
+                        {!isShowPassword ? (
+                            <Eye
+                                className="absolute top-1/2 right-5 -translate-y-1/2 cursor-pointer select-none"
+                                size={20}
+                                onClick={() => setIsShowPassword(true)}
+                            />
+                        ) : (
+                            <EyeOff
+                                className="absolute top-1/2 right-5 -translate-y-1/2 cursor-pointer select-none"
+                                size={20}
+                                onClick={() => setIsShowPassword(false)}
+                            />
+                        )}
                     </div>
                 </div>
 
                 <div className="flex items-center gap-2">
                     <input
-                        className="border-1.5 border-muted h-5 w-5 rounded-sm focus:ring-0 focus:outline-0"
+                        className="border-1.5 border-muted h-5 w-5 cursor-pointer rounded-sm focus:ring-0 focus:outline-0"
                         type="checkbox"
                         id="terms_and_policy"
                         name="terms_and_policy"
@@ -94,7 +114,13 @@ function Register() {
                 </div>
 
                 <button
-                    className="bg-blue text-cream w-full cursor-pointer rounded-xl py-3 font-bold select-none"
+                    className={clsx(
+                        "text-cream w-full rounded-xl py-3 font-bold select-none",
+                        isPending
+                            ? "bg-blue cursor-not-allowed"
+                            : "bg-bluedeep cursor-pointer"
+                    )}
+                    disabled={isPending}
                     type="submit"
                 >
                     Tạo tài khoản
