@@ -3,10 +3,10 @@ import type { Request, Response, NextFunction, CookieOptions } from "express";
 import { createHash } from "node:crypto";
 import { prisma } from "../lib/prisma";
 import { signAccessToken, signRefreshToken } from "../utils/jwt";
-import { loginSchema, registerSchema } from "../schemas/auth.schema";
+import { LoginSchema, RegisterSchema } from "../schemas/auth.schema";
 
 export async function register(req: Request, res: Response, next: NextFunction) {
-	const result = registerSchema.safeParse(req.body);
+	const result = RegisterSchema.safeParse(req.body);
 
 	if (!result.success) {
 		return next(result.error);
@@ -59,7 +59,7 @@ const refreshCookieOptions: CookieOptions = {
 const hashToken = (token: string) => createHash("SHA-256").update(token).digest("hex");
 
 export async function login(req: Request, res: Response, next: NextFunction) {
-	const result = loginSchema.safeParse(req.body);
+	const result = LoginSchema.safeParse(req.body);
 	if (!result.success) {
 		return res.status(400).json({
 			message: "Email hoặc mật khẩu không hợp lệ!",

@@ -12,7 +12,8 @@ const useAuthStore = create<AuthState & AuthActions>()((set, _: unknown) => ({
         try {
             return await registerApi(name, email, password);
         } catch (e) {
-            set({ error: e as Error });
+            const parsed = extractApiError(e);
+            throw new Error(parsed.message);
         }
     },
 
@@ -27,8 +28,7 @@ const useAuthStore = create<AuthState & AuthActions>()((set, _: unknown) => ({
             });
         } catch (e) {
             const parsed = extractApiError(e);
-            set({ error: parsed });
-            throw new Error(parsed.message, { cause: e });
+            throw new Error(parsed.message);
         }
     },
 }));

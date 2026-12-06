@@ -1,31 +1,42 @@
 import { Eye, EyeOff, CircleExclamationPoint } from "lucide-react";
+import { z } from "zod";
 import { useActionState, useEffect, useState } from "react";
 import clsx from "clsx";
 import { NavLink, useNavigate } from "react-router";
 import useAuthStore from "../../stores/useAuthStore";
+import { LoginSchema } from "../../schemas/user.schema";
 
 type LoginActionState =
     | { status: "idle" }
-    | { status: "success"; message: string }
-    | { status: "error"; message: string };
+    | { status: "success" }
+    | { status: "error"; message?: string };
 
 async function loginAccountAction(
     _: unknown,
     formData: FormData
 ): Promise<LoginActionState> {
-    const email = formData.get("email")?.toString()!;
-    const password = formData.get("password")?.toString()!;
+    const raw = {
+        email: String(formData.get("email") ?? "").trim(),
+        password: String(formData.get("password") ?? ""),
+    };
+
+    const parsed = LoginSchema.safeParse(raw);
+    if (!parsed.success) {
+        return {
+            status: "error",
+            message: z.prettifyError(parsed.error).replace(/\n\s*→ at .*/g, ""),
+        };
+    }
 
     try {
         const login = useAuthStore.getState().login;
-        await login(email, password);
+        await login(parsed.data.email, parsed.data.password);
 
-        return { status: "success", message: "Đăng nhập thành công" };
+        return { status: "success" };
     } catch (e) {
-        const errorMsg = useAuthStore.getState().error;
         return {
             status: "error",
-            message: errorMsg?.message || "Có lỗi xảy ra",
+            message: e instanceof Error ? e.message : "Có lỗi xảy ra",
         };
     }
 }
@@ -89,6 +100,7 @@ function Login() {
                             id="password"
                             name="password"
                             required
+                            minLength={8}
                         />
                         {!isShowPassword ? (
                             <Eye

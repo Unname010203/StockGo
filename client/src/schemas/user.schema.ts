@@ -11,3 +11,10 @@ export const LoginResponseSchema = z.object({
     user: UserSchema,
     accessToken: z.string(),
 });
+
+export const LoginSchema = z.object({
+    email: z.email("Email không hợp lệ"),
+    password: z.string().min(8, "Mật khẩu phải dài ít nhất 8 kí tự").max(128, "Mật khẩu quá dài"),
+});
+
+export type LoginInput = z.infer<typeof LoginSchema>;

@@ -1,5 +1,3 @@
-import type { ApiErrorType } from "../schemas/common.schema";
-
 export interface User {
     id: number;
     name: string;
@@ -9,7 +7,6 @@ export interface User {
 export interface AuthState {
     user: User | null;
     accessToken: string | null;
-    error?: ApiErrorType;
 }
 
 export interface AuthActions {
