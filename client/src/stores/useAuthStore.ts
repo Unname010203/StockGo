@@ -2,6 +2,7 @@ import { create } from "zustand";
 
 import { loginApi, registerApi } from "../api/userApi";
 import type { AuthActions, AuthState } from "./auth.types";
+import extractApiError from "../lib/extractApiError";
 
 const useAuthStore = create<AuthState & AuthActions>()((set, _: unknown) => ({
     user: null,
@@ -18,17 +19,16 @@ const useAuthStore = create<AuthState & AuthActions>()((set, _: unknown) => ({
     login: async (email: string, password: string) => {
         try {
             const data = await loginApi(email, password);
+
+            // If login success
             set({
-                user: {
-                    name: data?.name || "",
-                    email: data?.email || "",
-                    id: data?.id || "",
-                },
-                accessToken: data?.user?.accessToken || "",
+                user: data.user,
+                accessToken: data.accessToken,
             });
         } catch (e) {
-            console.log(e);
-            throw new Error("Có lỗi");
+            const parsed = extractApiError(e);
+            set({ error: parsed });
+            throw new Error(parsed.message, { cause: e });
         }
     },
 }));

@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, CircleExclamationPoint } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import clsx from "clsx";
 import { NavLink, useNavigate } from "react-router";
@@ -22,18 +22,32 @@ async function loginAccountAction(
 
         return { status: "success", message: "Đăng nhập thành công" };
     } catch (e) {
-        return { status: "error", message: "Có lỗi xảy ra!" };
+        const errorMsg = useAuthStore.getState().error;
+        return {
+            status: "error",
+            message: errorMsg?.message || "Có lỗi xảy ra",
+        };
     }
 }
 
 function Login() {
     const [isShowPassword, setIsShowPassword] = useState(false);
+    const [dismissed, setDismissed] = useState<LoginActionState | null>(null);
     const navigate = useNavigate();
     const user = useAuthStore((s) => s.user);
 
-    const [state, action, isPending] = useActionState(loginAccountAction, {
+    const [state, action, isPending] = useActionState<
+        LoginActionState,
+        FormData
+    >(loginAccountAction, {
         status: "idle",
     });
+
+    const handleChange = (e: React.ChangeEvent<HTMLFormElement>) => {
+        const name = e.target.name;
+        if ((name == "email" || name == "password") && dismissed !== state)
+            setDismissed(state);
+    };
 
     useEffect(() => {
         if (state.status == "success" || user != null) {
@@ -48,7 +62,11 @@ function Login() {
                 Chào mừng quay trở lại StockGo.
             </p>
 
-            <form action={action} className="text-ink flex flex-col gap-5 p-10">
+            <form
+                action={action}
+                onChange={handleChange}
+                className="text-ink flex flex-col gap-5 p-10"
+            >
                 <div className="flex flex-col gap-2">
                     <label htmlFor="email">Email</label>
                     <input
@@ -67,7 +85,7 @@ function Login() {
                         <input
                             className="border-line placeholder:text-muted/60 w-full rounded-xl border-2 bg-white py-3 pr-12 pl-5"
                             type={isShowPassword ? "text" : "password"}
-                            placeholder="Tối thiểu 8 kí tự"
+                            placeholder="Nhập mật khẩu..."
                             id="password"
                             name="password"
                             required
@@ -87,6 +105,16 @@ function Login() {
                         )}
                     </div>
                 </div>
+
+                {state?.status == "error" && dismissed !== state && (
+                    <div
+                        role="alert"
+                        className="text-error border-peach flex gap-3 rounded-xl border-2 bg-red-100 p-3"
+                    >
+                        <CircleExclamationPoint />
+                        {state?.message || "Có lỗi xảy ra!"}
+                    </div>
+                )}
 
                 <div className="flex justify-between">
                     <div className="flex items-center gap-2">

@@ -1,3 +1,4 @@
+import { LoginResponseSchema } from "../schemas/user.schema";
 import client from "./client";
 
 export const registerApi = async (
@@ -12,5 +13,5 @@ export const registerApi = async (
 export const loginApi = async (email: string, password: string) => {
     const res = await client.post("/auth/login", { email, password });
 
-    return res.data;
+    return LoginResponseSchema.parse(res.data);
 };
