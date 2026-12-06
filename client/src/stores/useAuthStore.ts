@@ -10,7 +10,7 @@ const useAuthStore = create<AuthState & AuthActions>()((set, _: unknown) => ({
 
     register: async (name: string, email: string, password: string) => {
         try {
-            return await registerApi(name, email, password);
+            await registerApi(name, email, password);
         } catch (e) {
             const parsed = extractApiError(e);
             throw new Error(parsed.message);

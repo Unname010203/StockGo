@@ -1,46 +1,97 @@
-import { Eye, EyeOff } from "lucide-react";
-import { useActionState, useEffect, useState } from "react";
+import { CircleExclamationPoint, Eye, EyeOff } from "lucide-react";
+import { useActionState, useState } from "react";
 import { Link, NavLink } from "react-router";
 import clsx from "clsx";
 import useAuthStore from "../../stores/useAuthStore";
+import { RegisterSchema } from "../../schemas/user.schema";
 
-async function createAccountAction(_: unknown, formData: FormData) {
-    const name: string = formData.get("username")?.toString()!;
-    const email: string = formData.get("email")?.toString()!;
-    const password: string = formData.get("password")?.toString()!;
+type RegisterActionState =
+    | { status: "idle" }
+    | { status: "success" }
+    | { status: "error"; message?: string };
 
-    const register = useAuthStore.getState().register;
+async function createAccountAction(
+    _: unknown,
+    formData: FormData
+): Promise<RegisterActionState> {
+    const raw = {
+        name: String(formData.get("username") ?? ""),
+        email: String(formData.get("email") ?? "").trim(),
+        password: String(formData.get("password") ?? ""),
+        termAndPolicy: Boolean(formData.get("terms_and_policy")),
+    };
+
+    const parsed = RegisterSchema.safeParse(raw);
+    if (!parsed.success) {
+        return {
+            status: "error",
+            message: parsed.error.issues
+                .map((issue) => `${issue.message}`)
+                .join("\n"),
+        };
+    }
+
     try {
-        const data = await register(name, email, password);
-        console.log("Đăng ký thành công");
-        console.log(data);
-        return { state: "succesful" };
+        const register = useAuthStore.getState().register;
+        await register(
+            parsed.data.name,
+            parsed.data.email,
+            parsed.data.password
+        );
+
+        return { status: "success" };
     } catch (e) {
-        console.log(e);
-        return { state: "error", error: e };
+        return {
+            status: "error",
+            message: e instanceof Error ? e.message : "Có lỗi xảy ra",
+        };
     }
 }
 
 function Register() {
     const [isShowPassword, setIsShowPassword] = useState(false);
-
-    const [state, action, isPending] = useActionState(
-        createAccountAction,
-        undefined
+    const [dismissed, setDismissed] = useState<RegisterActionState | null>(
+        null
     );
 
-    useEffect(() => {
-        console.log("Data: ", state);
-    }, [state]);
+    const [state, action, isPending] = useActionState<
+        RegisterActionState,
+        FormData
+    >(createAccountAction, {
+        status: "idle",
+    });
+
+    const handleChange = (e: React.ChangeEvent<HTMLFormElement>) => {
+        const name = e.target.name;
+        if (
+            (name == "username" || name == "email" || name == "password") &&
+            dismissed !== state
+        )
+            setDismissed(state);
+    };
 
     return (
-        <div className="w-full p-15">
+        <div className="w-full p-13">
             <h3 className="text-ink text-4xl font-bold">Tạo tài khoản</h3>
             <p className="text-muted mt-2 text-lg">
                 Điền thông tin để bắt đầu quản lý kho hàng.
             </p>
 
-            <form action={action} className="text-ink flex flex-col gap-5 p-10">
+            {state.status == "success" && (
+                <div
+                    role="alert"
+                    className="text-bluedeep border-bluedeep mt-3 flex gap-3 rounded-xl border-2 bg-blue-100 p-3"
+                >
+                    <CircleExclamationPoint />
+                    <p>Đăng ký thành công</p>
+                </div>
+            )}
+
+            <form
+                action={action}
+                onChange={handleChange}
+                className="text-ink flex flex-col gap-5 p-10"
+            >
                 <div className="flex flex-col gap-2">
                     <label htmlFor="username">Username</label>
                     <input
@@ -91,6 +142,18 @@ function Register() {
                         )}
                     </div>
                 </div>
+
+                {state?.status == "error" && dismissed !== state && (
+                    <div
+                        role="alert"
+                        className="text-error border-peach flex gap-3 rounded-xl border-2 bg-red-100 p-3"
+                    >
+                        <CircleExclamationPoint />
+                        <p className="whitespace-pre-line">
+                            {state?.message || "Có lỗi xảy ra!"}
+                        </p>
+                    </div>
+                )}
 
                 <div className="flex items-center gap-2">
                     <input

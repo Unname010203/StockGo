@@ -1,5 +1,4 @@
 import { Eye, EyeOff, CircleExclamationPoint } from "lucide-react";
-import { z } from "zod";
 import { useActionState, useEffect, useState } from "react";
 import clsx from "clsx";
 import { NavLink, useNavigate } from "react-router";
@@ -24,7 +23,9 @@ async function loginAccountAction(
     if (!parsed.success) {
         return {
             status: "error",
-            message: z.prettifyError(parsed.error).replace(/\n\s*→ at .*/g, ""),
+            message: parsed.error.issues
+                .map((issue) => `${issue.message}`)
+                .join("\n"),
         };
     }
 
@@ -128,18 +129,7 @@ function Login() {
                     </div>
                 )}
 
-                <div className="flex justify-between">
-                    <div className="flex items-center gap-2">
-                        <input
-                            className="border-1.5 border-muted h-5 w-5 cursor-pointer rounded-sm focus:ring-0 focus:outline-0"
-                            type="checkbox"
-                            id="terms_and_policy"
-                            name="terms_and_policy"
-                        />
-                        <label className="" htmlFor="terms_and_policy">
-                            Ghi nhớ đăng nhập
-                        </label>
-                    </div>
+                <div className="flex justify-end">
                     <NavLink
                         className="text-bluedeep font-bold"
                         to="forgot-password"
