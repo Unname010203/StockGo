@@ -31,6 +31,9 @@ const useAuthStore = create<AuthState & AuthActions>()((set, _: unknown) => ({
             throw new Error(parsed.message);
         }
     },
+
+    setAccessToken: (newAccessToken: string = "") =>
+        set({ accessToken: newAccessToken }),
 }));
 
 export default useAuthStore;
