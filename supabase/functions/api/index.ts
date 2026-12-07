@@ -15,12 +15,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return await route(req, path);
   } catch (err) {
     if (err instanceof ApiError) return err.toResponse(req);
-    const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-    console.error("[api] unhandled error:", detail);
-    return jsonResponse(
-      req,
-      { error: "Lỗi hệ thống. Vui lòng thử lại sau.", debug: detail },
-      500,
-    );
+    console.error("[api] unhandled error:", err);
+    return jsonResponse(req, { error: "Lỗi hệ thống. Vui lòng thử lại sau." }, 500);
   }
 });

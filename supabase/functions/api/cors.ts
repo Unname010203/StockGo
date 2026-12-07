@@ -1,8 +1,6 @@
-// CORS phải cho phép credentials (cookie refresh token) nên origin được phản
-// hồi cụ thể từng request, không bao giờ dùng ký tự đại diện "*".
-// Danh sách origin cho phép lấy từ biến môi trường CORS_ORIGIN (phân tách bởi dấu phẩy).
-// Khi CORS_ORIGIN chưa cấu hình (môi trường phát triển), origin của request
-// được phản hồi lại nguyên văn để trang phát triển chạy được.
+// CORS phản hồi đúng các origin có trong biến môi trường CORS_ORIGIN
+// (phân tách bởi dấu phẩy), không bao giờ dùng ký tự đại diện "*".
+// Khi CORS_ORIGIN chưa cấu hình, không trả header Allow-Origin → CORS bị từ chối.
 export function corsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("Origin");
   const configured = (Deno.env.get("CORS_ORIGIN") ?? "")
@@ -10,13 +8,7 @@ export function corsHeaders(req: Request): Record<string, string> {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  let allow: string | null = null;
-  if (origin) {
-    if (configured.includes(origin)) allow = origin;
-    else if (configured.length === 0) allow = origin;
-  } else if (configured.length > 0) {
-    allow = configured[0];
-  }
+  const allow = origin && configured.includes(origin) ? origin : null;
 
   const headers: Record<string, string> = {
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",

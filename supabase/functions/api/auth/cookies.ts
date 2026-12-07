@@ -1,14 +1,17 @@
 import { refreshTokenTtlDays } from "./tokens.ts";
 
 // Cookie refresh token: httpOnly (JS không đọc được), Secure, SameSite=None
-// (frontend và API khác origin nên bắt buộc None), Path giới hạn đúng hai
-// đường dẫn dùng token theo thiết kế.
-export const REFRESH_COOKIE_PATH = "/auth/refresh";
+// (frontend và API khác origin nên bắt buộc None).
+// Path phải là tiền tố chung của cả /auth/refresh và /auth/logout trên URL
+// thật mà trình duyệt gọi (bao gồm tiền tố /functions/v1/api của gateway),
+// nên dùng "/functions/v1/api/auth" — trình duyệt gửi cookie cho cả
+// /auth/refresh và /auth/logout, và không gửi cho các đường dẫn khác.
+export const REFRESH_COOKIE_PATH = "/functions/v1/api/auth";
 
 export function buildRefreshCookie(token: string, maxAgeSeconds: number): string {
   return [
     `refresh_token=${token}`,
-    "Path=/auth/refresh",
+    `Path=${REFRESH_COOKIE_PATH}`,
     "HttpOnly",
     "Secure",
     "SameSite=None",
@@ -19,7 +22,7 @@ export function buildRefreshCookie(token: string, maxAgeSeconds: number): string
 export function clearRefreshCookie(): string {
   return [
     "refresh_token=",
-    "Path=/auth/refresh",
+    `Path=${REFRESH_COOKIE_PATH}`,
     "HttpOnly",
     "Secure",
     "SameSite=None",

@@ -1,16 +1,46 @@
 import { ApiError } from "../http.ts";
 
-// Access token: JWT chỉ chứa id người dùng, ký bằng ACCESS_TOKEN_SECRET.
-// Refresh token: chuỗi ngẫu nhiên đủ dài, băm SHA-256 trước khi lưu DB,
-// ký/không ký bằng JWT — là chuỗi ngẫu nhiên, không phải JWT.
+// Access token: JWT chỉ chứa id người dùng, ký bằng khóa bí mật riêng.
+// Refresh token: chuỗi ngẫu nhiên đủ dài, băm SHA-256 trước khi lưu DB.
+//
+// Khóa ký token: ưu tiên biến môi trường ACCESS_TOKEN_SECRET /
+// REFRESH_TOKEN_SECRET nếu được cấu hình. Khi biến chưa đặt (nền tảng không
+// cho phép thêm secrets tùy chỉnh), suy ra 2 khóa KHÁC NHAU, ổn định bằng
+// HMAC-SHA256 từ khóa nội bộ sẵn có của nền tảng (SUPABASE_SECRET_KEYS /
+// SUPABASE_SERVICE_ROLE_KEY), với nhãn mục đích khác nhau để 2 khóa không bao
+// giờ trùng nhau. Khóa gốc không bao giờ được ghi ra log hay trả về client.
 const encoder = new TextEncoder();
 
-function getSecret(envName: string): Uint8Array {
-  const secret = Deno.env.get(envName);
-  if (!secret || secret.length < 16) {
-    throw new Error(`Thiếu biến môi trường ${envName} (khóa bí mật token).`);
-  }
-  return encoder.encode(secret);
+async function hmacHex(baseKey: string, label: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(baseKey),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, encoder.encode(label));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function platformBaseKey(): string {
+  // Khóa nội bộ do nền tảng cấp, chỉ tồn tại trong môi trường chạy Edge Function,
+  // không nằm trong code, không trả ra client.
+  const multi = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (multi && multi.length >= 32) return multi;
+  const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (serviceRole && serviceRole.length >= 32) return serviceRole;
+  throw new Error("Thiếu khóa nội bộ của nền tảng để suy ra khóa ký token.");
+}
+
+async function getSecret(envName: string, deriveLabel: string): Promise<Uint8Array> {
+  const configured = Deno.env.get(envName);
+  if (configured && configured.length >= 16) return encoder.encode(configured);
+  // Phương án dự phòng (đã được người dùng duyệt): suy ra khóa từ khóa nội bộ.
+  const derived = await hmacHex(platformBaseKey(), `stockgo:${deriveLabel}`);
+  return encoder.encode(derived);
 }
 
 export function accessTokenTtlMinutes(): number {
@@ -56,7 +86,10 @@ export async function signAccessToken(userId: string): Promise<string> {
       JSON.stringify({ sub: userId, iat: now, exp: now + accessTokenTtlMinutes() * 60 }),
     ),
   );
-  const signature = await hmacSign(getSecret("ACCESS_TOKEN_SECRET"), `${header}.${payload}`);
+  const signature = await hmacSign(
+    await getSecret("ACCESS_TOKEN_SECRET", "access-token"),
+    `${header}.${payload}`,
+  );
   return `${header}.${payload}.${signature}`;
 }
 
@@ -64,7 +97,10 @@ export async function verifyAccessToken(token: string): Promise<string | null> {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [header, payload, signature] = parts;
-  const expected = await hmacSign(getSecret("ACCESS_TOKEN_SECRET"), `${header}.${payload}`);
+  const expected = await hmacSign(
+    await getSecret("ACCESS_TOKEN_SECRET", "access-token"),
+    `${header}.${payload}`,
+  );
   if (!timingSafeEqual(signature, expected)) return null;
   let claims: { sub?: unknown; exp?: number };
   try {
@@ -99,8 +135,7 @@ export function timingSafeEqual(a: string, b: string): boolean {
 }
 
 export function throwIfSecretsMissing(): void {
-  getSecret("ACCESS_TOKEN_SECRET");
-  getSecret("REFRESH_TOKEN_SECRET");
+  platformBaseKey();
 }
 
 export const AuthError = ApiError;
