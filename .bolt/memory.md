@@ -2,32 +2,30 @@
 
 ## Product intent & audience
 
-- Trọng tâm: dự án **StockGo** (nguồn từ `https://github.com/Unname010203/StockGo`, branch `research/ai-bolt`) — trang quản lý kho hàng dùng cho bài nghiên cứu so sánh code viết tay vs. code AI (theo `Plan.md`). Branch này là bản AI làm dở theo từng giai đoạn.
-- Mã nguồn nằm ở **thư mục gốc** project (`src/`, `supabase/`, `Plan.md` ngay `/home/project/`). `.bolt/config.json` và `.bolt/prompt` của repo được giữ ở gốc.
+- StockGo: ứng dụng quản lý kho hàng (sản phẩm, phiếu nhập/xuất, thống kê), phục vụ như bản "do AI xây dựng" trong một nghiên cứu so sánh với bản code tay.
+- Repo: `https://github.com/Unname010203/StockGo`, nhánh làm việc: `research/ai-bolt`. Yêu cầu ban đầu: chỉ đọc/review codebase, chưa thay đổi gì.
 
 ## Brand personality & voice
 
-- Trợ lý trả lời bằng tiếng Việt, giọng thân thiện, trực tiếp.
+- Chưa có thông tin nhận diện thương hiệu riêng; nội bộ nghiên cứu, giọng trả lời kỹ thuật, thực tế.
 
 ## Visual design & UX direction
 
-- Frontend dùng React + Vite + Tailwind (chưa có UI thật, vẫn là nội dung mẫu).
+- Frontend (React + TS + Vite + Tailwind) hiện vẫn là template mặc định — chưa có UI thực nào được dựng.
+- Toàn bộ giao diện người dùng còn thiếu: trang đăng nhập/đăng ký, dashboard, danh sách/thêm/sửa sản phẩm, phiếu nhập/xuất, ProtectedRoute, interceptor tự refresh token, Zustand store.
 
 ## Decisions, constraints & rationale
 
-- **Kiến trúc StockGo:**
-  - Backend: Supabase Edge Function `api` (Deno), tách routes → controllers → models, middleware JWT + validate dữ liệu (email, mật khẩu ≥ 8 ký tự, giá/số lượng nguyên không âm, SKU ≤ 100 ký tự).
-  - Auth: đăng ký/đăng nhập/refresh token có rotation, phát hiện tái sử dụng token → thu hồi toàn bộ phiên, đăng xuất, `/auth/me`. Access token là JWT HS256; refresh token lưu băm SHA-256 trong DB, cookie httpOnly, Path=`/functions/v1/api/auth`, Max-Age 7 ngày.
-  - DB: 7 bảng (users, refresh_tokens, products, inbound, outbound, inbound_items, outbound_items), ràng buộc chặn giá/tồn âm và trùng SKU/email. RLS bật nhưng không có chính sách — cố ý: mọi truy cập qua Edge Function dùng service role.
-  - Products API: xem danh sách (tìm kiếm tên/SKU), chi tiết, thêm, sửa, và **DELETE `/products/:id`** (đã thêm): 404 nếu không tồn tại; trả lỗi **P12** (409, thông báo rõ ràng) nếu sản phẩm đã có trong phiếu nhập/xuất; ngược lại xóa. Đã deploy lại Edge Function, **chưa test**.
-- **Môi trường:**
-  - Git bị chặn → code được tải qua file nén GitHub.
-  - Migration + seed đã chạy: 7 bảng, 10 sản phẩm, tài khoản demo `demo@stockgo.com` / `Demo@12345`.
-  - Edge Function `api` đã deploy, đủ biến môi trường (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`; khóa ký token có cơ chế dự phòng trong `tokens.ts`); `CORS_ORIGIN` chưa đặt → CORS chặn origin ngoài (chỉ ảnh hưởng trình duyệt).
-- **Đã xác thực chạy thật trước đó:** `POST /auth/login` demo → 200, trả `accessToken` + user; cookie refresh httpOnly, Secure, SameSite=None, 7 ngày.
-- Cách làm việc: người dùng giao từng bước nhỏ, yêu cầu báo ngắn (thường 1 dòng), **không test khi bị cấm, không refactor, không sửa file khác**; lỗi thì đọc log thật, không đoán.
+- Stack: React + TypeScript + Vite + Tailwind CSS; backend là 1 Supabase Edge Function duy nhất (`supabase/functions/api`) tổ chức theo lớp routes → controllers → models → middleware.
+- DB: Supabase/PostgreSQL với 2 migration (tạo bảng + dữ liệu mẫu). Bảng: `users`, `refresh_tokens`, `products`, `inbound`/`outbound` + các bảng chi tiết dòng phiếu.
+- Xác thực tự xây: JWT access token 15 phút (trả trong body) + refresh token 7 ngày (cookie httpOnly, lưu băm SHA-256 trong `refresh_tokens`, có xoay vòng và phát hiện reuse), mật khẩu băm bcrypt.
+- RLS bật trên mọi bảng nhưng không có policy — mọi truy cập dữ liệu đi qua Edge Function dùng service role sau khi xác thực token (quyết định có chủ ý, không phải sơ hở).
+- Backend đã hoàn thành: auth đầy đủ (đăng ký, đăng nhập, refresh, logout, `GET /auth/me`); CRUD sản phẩm với tìm kiếm theo tên/SKU và chặn xóa sản phẩm đã có phiếu nhập/xuất.
+- Đã bổ sung `GET /stats` (qua middleware JWT, đúng cấu trúc routes/controllers/models) trả đúng 2 số: `totalProducts` và `totalQuantity` — Edge Function `api` đã deploy thành công. User yêu cầu tối giản: không thêm số liệu, không refactor, không sửa file ngoài phạm vi, không test.
+- Chưa có: routes nghiệp vụ `inbound`, `outbound`; toàn bộ frontend.
+- Lưu ý lệch tài liệu: `Plan.md` mô tả Express + axios + Node.js, nhưng bản triển khai thực tế dùng Supabase Edge Function thay thế — Plan.md chỉ mang tính tham khảo lộ trình.
 
 ## Open questions & assumptions
 
-- Các phần chưa làm trong Plan.md: phiếu nhập/xuất kho, thống kê dashboard, frontend.
-- Giả định: người dùng sẽ chỉ dẫn bước tiếp theo; behavior của DELETE mới chưa được xác minh bằng request thật.
+- Chưa rõ phần nào làm trước khi có hướng dẫn tiếp theo: dựng frontend hay thêm backend inbound/outbound.
+- Giả định: tiếp tục làm việc trên nhánh `research/ai-bolt`; hướng dẫn toàn cục trong `.bolt/prompt` (JSX, Tailwind, lucide-react, alias `@/`) áp dụng cho phần frontend sắp dựng.
