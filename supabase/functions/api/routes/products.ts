@@ -3,7 +3,7 @@ import * as products from "../controllers/productsController.ts";
 
 const PRODUCT_ID_RE = /^\/products\/([0-9a-f-]{36})$/i;
 
-// Định tuyến các route products. DELETE sẽ thêm ở lượt sau (theo phân công).
+// Định tuyến các route products.
 export async function handleProductRoutes(req: Request, path: string): Promise<Response> {
   const { pathname, searchParams } = new URL(
     (req as Request & { url: string }).url,
@@ -22,6 +22,7 @@ export async function handleProductRoutes(req: Request, path: string): Promise<R
     const id = idMatch[1];
     if (req.method === "GET") return products.show(req, id);
     if (req.method === "PUT") return products.update(req, id);
+    if (req.method === "DELETE") return products.destroy(req, id);
   }
 
   throw new ApiError(404, "Đường dẫn không tồn tại.");

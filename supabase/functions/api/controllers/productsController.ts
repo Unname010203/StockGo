@@ -12,6 +12,8 @@ import {
   findProductBySku,
   createProduct,
   updateProduct,
+  deleteProduct,
+  countProductVouchers,
   type ProductRow,
 } from "../models/products.ts";
 
@@ -72,6 +74,26 @@ export async function create(req: Request): Promise<Response> {
   const input = await validateProductBody(req);
   const product = await createProduct(input);
   return jsonResponse(req, { product: safeProduct(product) }, 201);
+}
+
+// DELETE /products/:id — 404 nếu không có; chặn xóa khi đã có phiếu nhập/xuất (P12).
+export async function destroy(req: Request, id: string): Promise<Response> {
+  await requireAuth(req);
+  const productId = requireId(id);
+  const existing = await getProduct(productId);
+  if (!existing) throw new ApiError(404, "Không tìm thấy sản phẩm.");
+
+  const vouchers = await countProductVouchers(productId);
+  if (vouchers.inbound > 0 || vouchers.outbound > 0) {
+    throw new ApiError(
+      409,
+      "Không thể xóa sản phẩm vì đã có phiếu nhập hoặc xuất kho liên quan.",
+    );
+  }
+
+  const deleted = await deleteProduct(productId);
+  if (!deleted) throw new ApiError(404, "Không tìm thấy sản phẩm.");
+  return jsonResponse(req, { ok: true }, 200);
 }
 
 // PUT /products/:id

@@ -52,6 +52,25 @@ export async function createProduct(input: {
   return data;
 }
 
+// P12: sản phẩm đã có trong phiếu nhập/xuất thì không xóa được.
+export async function countProductVouchers(
+  id: string,
+): Promise<{ inbound: number; outbound: number }> {
+  const [inboundRes, outboundRes] = await Promise.all([
+    db().from("inbound_items").select("id", { count: "exact", head: true }).eq("product_id", id),
+    db().from("outbound_items").select("id", { count: "exact", head: true }).eq("product_id", id),
+  ]);
+  if (inboundRes.error) throw new ApiError(500, "Không truy cập được cơ sở dữ liệu.");
+  if (outboundRes.error) throw new ApiError(500, "Không truy cập được cơ sở dữ liệu.");
+  return { inbound: inboundRes.count ?? 0, outbound: outboundRes.count ?? 0 };
+}
+
+export async function deleteProduct(id: string): Promise<boolean> {
+  const { data, error } = await db().from("products").delete().eq("id", id).select("id").maybeSingle();
+  if (error) throw new ApiError(500, "Không xóa được sản phẩm.");
+  return data !== null;
+}
+
 export async function updateProduct(
   id: string,
   input: { name: string; sku: string; price: number; quantity: number },

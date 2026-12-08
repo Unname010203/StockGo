@@ -2,56 +2,32 @@
 
 ## Product intent & audience
 
-- StockGo: full-stack inventory management web app (React + Vite, Supabase Edge Function backend, PostgreSQL) with JWT auth and stock tracking.
-- Single shared warehouse: all logged-in users see the same inventory data.
-- Core entities: products, inbound/outbound vouchers (phiếu nhập/xuất), users.
-- Business rules (user-confirmed):
-  - Voucher detail lines: product + quantity only, no unit price. Voucher header: id + created date + lines (minimal).
-  - Prices and stock quantities are integers (VND; unit-free quantity).
-  - Deleting a product with vouchers → blocked with clear error.
-  - Outbound beyond stock → reject whole voucher; stock never negative; voucher + lines + stock update in one transaction.
-  - Search: single input, matches name OR SKU.
-  - Dashboard: only 2 metrics — total products, total stock.
-  - Seed: 10 sample products + demo account `demo@stockgo.com` / `Demo@12345`.
-- Registration fields: email, password (min 8 chars), display name.
+- Trọng tâm: dự án **StockGo** (nguồn từ `https://github.com/Unname010203/StockGo`, branch `research/ai-bolt`) — trang quản lý kho hàng dùng cho bài nghiên cứu so sánh code viết tay vs. code AI (theo `Plan.md`). Branch này là bản AI làm dở theo từng giai đoạn.
+- Mã nguồn nằm ở **thư mục gốc** project (`src/`, `supabase/`, `Plan.md` ngay `/home/project/`). `.bolt/config.json` và `.bolt/prompt` của repo được giữ ở gốc.
 
 ## Brand personality & voice
 
-- Clean, trustworthy, production-quality; Vietnamese-language UI copy.
-- Brand name "StockGo" in tab title, navbar, login page.
-- No purple tones (explicit user preference).
+- Trợ lý trả lời bằng tiếng Việt, giọng thân thiện, trực tiếp.
 
 ## Visual design & UX direction
 
-- Clean, non-cookie-cutter; Tailwind + lucide-react icons (per `.bolt/prompt`; no extra UI/icon packages).
-- Navbar with menu of all pages + logged-in user's name; dedicated 404 page.
-- Routes: `/login`, `/signin`, `/dashboard`, `/products` (+ create/edit), inbound/outbound pages.
-- Products: table (name, SKU, price, stock) + single search box; forms with frontend + backend validation, edit page pre-fills values.
-- Delete via confirmation modal; immediate list updates; blocked deletes show clear error.
-- Loading states on API calls; friendly errors; dashboard metrics update after changes.
-- Responsive mobile/tablet/desktop; accessible: contrast, labeled fields, keyboard operable.
+- Frontend dùng React + Vite + Tailwind (chưa có UI thật, vẫn là nội dung mẫu).
 
 ## Decisions, constraints & rationale
 
-- Auth: self-implemented. bcryptjs for passwords; refresh tokens hashed with SHA-256 in `refresh_tokens`; JWT contains only user id; TTLs 15 min access / 7 days refresh with rotation; reuse detection → revoke all user sessions.
-- **Secrets (user-approved "phương án 2"):** JWT secrets derived via HMAC-SHA256 from platform's internal secret with distinct labels ("access-token"/"refresh-token"); env vars take priority if later set.
-- **Cookie Path:** `/functions/v1/api/auth` (covers `/auth/refresh` and `/auth/logout`), applied on set and clear; HttpOnly, Secure, SameSite=None, Max-Age 604800. Deployed.
-- Giai đoạn 2 verification complete (14/14 đạt): register, login, `/auth/me`, refresh rotation + reuse revocation, logout — all DB-verified. Accepted deviations: A10 partial (TTL via env fallback), Q2 partial (derived keys).
-- CORS: no wildcard; only comma-separated origins in `CORS_ORIGIN` allowed. **Still unset; frontend will fail CORS until set (e.g. `http://localhost:5173`).**
-- DB schema: `users`, `refresh_tokens`, `products` (unique SKU), inbound/outbound headers + items. Constraints: unique SKU/email, non-negative price/stock, quantity > 0, FKs block product deletion. RLS on all tables.
-- Backend: single `api` Edge Function routing to routes/controllers/models/middleware (`verifyJwt`, `validate`, `errorHandler`); parameterized queries; proper HTTP status codes.
-- **Giai đoạn 3 lượt 1/2 complete (deployed):** product CRUD read/write endpoints — `GET /products` (single search box, name OR SKU, parameterized), `GET /products/:id` (404 if missing), `POST /products`, `PUT /products/:id` (404 if missing, duplicate SKU → 409). All behind JWT middleware (401 without/invalid token); validation of required fields; price/stock integers ≥ 0. **DELETE deferred to lượt 2/2. Not tested.**
-- Frontend: React + TypeScript + Tailwind; zustand auth store (no persist); axios interceptor with 401 → refresh queue + retry; `ProtectedRoute` waits for `isInitializing`; session restore via `/auth/refresh` + `/auth/me`.
-- Workflow: strict phase order; each phase ends with a report and stops until user replies "TIẾP"; plan approved only after "ĐỒNG Ý"; no changes without approval; report blocked checklist items by code (A/P/I/O/N/Q), never substitute silently.
-- User communicates in Vietnamese; responses in Vietnamese. Deploy updates reported in 1–2 lines per user preference.
-- README with setup/env/seed info.
+- **Kiến trúc StockGo:**
+  - Backend: Supabase Edge Function `api` (Deno), tách routes → controllers → models, middleware JWT + validate dữ liệu (email, mật khẩu ≥ 8 ký tự, giá/số lượng nguyên không âm, SKU ≤ 100 ký tự).
+  - Auth: đăng ký/đăng nhập/refresh token có rotation, phát hiện tái sử dụng token → thu hồi toàn bộ phiên, đăng xuất, `/auth/me`. Access token là JWT HS256; refresh token lưu băm SHA-256 trong DB, cookie httpOnly, Path=`/functions/v1/api/auth`, Max-Age 7 ngày.
+  - DB: 7 bảng (users, refresh_tokens, products, inbound, outbound, inbound_items, outbound_items), ràng buộc chặn giá/tồn âm và trùng SKU/email. RLS bật nhưng không có chính sách — cố ý: mọi truy cập qua Edge Function dùng service role.
+  - Products API: xem danh sách (tìm kiếm tên/SKU), chi tiết, thêm, sửa, và **DELETE `/products/:id`** (đã thêm): 404 nếu không tồn tại; trả lỗi **P12** (409, thông báo rõ ràng) nếu sản phẩm đã có trong phiếu nhập/xuất; ngược lại xóa. Đã deploy lại Edge Function, **chưa test**.
+- **Môi trường:**
+  - Git bị chặn → code được tải qua file nén GitHub.
+  - Migration + seed đã chạy: 7 bảng, 10 sản phẩm, tài khoản demo `demo@stockgo.com` / `Demo@12345`.
+  - Edge Function `api` đã deploy, đủ biến môi trường (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`; khóa ký token có cơ chế dự phòng trong `tokens.ts`); `CORS_ORIGIN` chưa đặt → CORS chặn origin ngoài (chỉ ảnh hưởng trình duyệt).
+- **Đã xác thực chạy thật trước đó:** `POST /auth/login` demo → 200, trả `accessToken` + user; cookie refresh httpOnly, Secure, SameSite=None, 7 ngày.
+- Cách làm việc: người dùng giao từng bước nhỏ, yêu cầu báo ngắn (thường 1 dòng), **không test khi bị cấm, không refactor, không sửa file khác**; lỗi thì đọc log thật, không đoán.
 
 ## Open questions & assumptions
 
-- Đang ở Giai đoạn 3, lượt 2/2: chờ lệnh "TIẾP" để viết DELETE /products (kèm chặn xóa khi có voucher). Lượt 1 (GET/POST/PUT) đã deploy nhưng **chưa test** — test/xử lý lỗi có thể cần ở lượt sau nếu user yêu cầu.
-- Phases 4–9 pending (vouchers, dashboard, etc.).
-- `CORS_ORIGIN` chưa đặt — cần set trước khi test frontend.
-- Strict scope discipline: mỗi lần chỉ làm đúng bước được yêu cầu; không refactor, không test khi bị cấm, không sửa file ngoài phạm vi, không sửa im lặng.
-- `.env` gitignored; secrets chỉ trong `.env`/dashboard, không bao giờ trong code hoặc log.
-- Checklist items needing browser testing self-checked by the user; assistant has no browser access.
-- Assumption: Supabase Edge Functions + Postgres migrations are the accepted backend/DB environment.
+- Các phần chưa làm trong Plan.md: phiếu nhập/xuất kho, thống kê dashboard, frontend.
+- Giả định: người dùng sẽ chỉ dẫn bước tiếp theo; behavior của DELETE mới chưa được xác minh bằng request thật.
