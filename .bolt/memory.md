@@ -2,30 +2,30 @@
 
 ## Product intent & audience
 
-- StockGo: ứng dụng quản lý kho hàng (sản phẩm, phiếu nhập/xuất, thống kê), phục vụ như bản "do AI xây dựng" trong một nghiên cứu so sánh với bản code tay.
-- Repo: `https://github.com/Unname010203/StockGo`, nhánh làm việc: `research/ai-bolt`. Yêu cầu ban đầu: chỉ đọc/review codebase, chưa thay đổi gì.
+- Project: StockGo — stock/inventory management (products, inbound/outbound vouchers with detail lines), Supabase Edge Functions backend (`api` function: routes → controllers → models), repo `Unname010203/StockGo`.
+- User is a developer working in Vietnamese; expects concise Vietnamese responses (task asks for a 3-line completion report).
+- Completed task: GET/POST `/inbound` and `/outbound` — list vouchers with detail lines (product + quantity, no unit price); create with `{productId, quantity}` lines, non-empty array, merged per product before validation, integer > 0, product must exist; atomic voucher creation with stock update via plpgsql functions called through `rpc`; errors 400/404/409 with Vietnamese messages. No frontend, no /stats, no tests, no refactoring.
 
 ## Brand personality & voice
 
-- Chưa có thông tin nhận diện thương hiệu riêng; nội bộ nghiên cứu, giọng trả lời kỹ thuật, thực tế.
+- N/A (backend-focused project).
 
 ## Visual design & UX direction
 
-- Frontend (React + TS + Vite + Tailwind) hiện vẫn là template mặc định — chưa có UI thực nào được dựng.
-- Toàn bộ giao diện người dùng còn thiếu: trang đăng nhập/đăng ký, dashboard, danh sách/thêm/sửa sản phẩm, phiếu nhập/xuất, ProtectedRoute, interceptor tự refresh token, Zustand store.
+- N/A — backend/API work only.
 
 ## Decisions, constraints & rationale
 
-- Stack: React + TypeScript + Vite + Tailwind CSS; backend là 1 Supabase Edge Function duy nhất (`supabase/functions/api`) tổ chức theo lớp routes → controllers → models → middleware.
-- DB: Supabase/PostgreSQL với 2 migration (tạo bảng + dữ liệu mẫu). Bảng: `users`, `refresh_tokens`, `products`, `inbound`/`outbound` + các bảng chi tiết dòng phiếu.
-- Xác thực tự xây: JWT access token 15 phút (trả trong body) + refresh token 7 ngày (cookie httpOnly, lưu băm SHA-256 trong `refresh_tokens`, có xoay vòng và phát hiện reuse), mật khẩu băm bcrypt.
-- RLS bật trên mọi bảng nhưng không có policy — mọi truy cập dữ liệu đi qua Edge Function dùng service role sau khi xác thực token (quyết định có chủ ý, không phải sơ hở).
-- Backend đã hoàn thành: auth đầy đủ (đăng ký, đăng nhập, refresh, logout, `GET /auth/me`); CRUD sản phẩm với tìm kiếm theo tên/SKU và chặn xóa sản phẩm đã có phiếu nhập/xuất.
-- Đã bổ sung `GET /stats` (qua middleware JWT, đúng cấu trúc routes/controllers/models) trả đúng 2 số: `totalProducts` và `totalQuantity` — Edge Function `api` đã deploy thành công. User yêu cầu tối giản: không thêm số liệu, không refactor, không sửa file ngoài phạm vi, không test.
-- Chưa có: routes nghiệp vụ `inbound`, `outbound`; toàn bộ frontend.
-- Lưu ý lệch tài liệu: `Plan.md` mô tả Express + axios + Node.js, nhưng bản triển khai thực tế dùng Supabase Edge Function thay thế — Plan.md chỉ mang tính tham khảo lộ trình.
+- Strict scope discipline: read only designated convention files (products routes/controller/model, routes/index.ts, init schema migration for products/inbound/outbound/items tables); no GitHub reads, no full-project exploration, no rewrites/refactors.
+- New endpoints mirror existing routes/controllers/models pattern; every route passes JWT middleware (`middleware/verifyJwt.ts`); new routes registered in `routes/index.ts`.
+- Multi-statement transaction logic lives in one new migration file containing plpgsql functions `create_inbound_voucher` / `create_outbound_voucher` (rows locked with `FOR UPDATE`, atomic, stock never negative), invoked via `rpc` from models. Migration was run successfully.
+- Edge Function `api` deployed successfully.
+- Shared line-validation helper file `voucherLines.ts` was created for both controllers (new file, not a refactor); removed unused `ApiError` imports in the controllers.
+- POST body convention: lines wrapped in an `{ "items": [...] }` field.
+- Error mapping: 400 invalid/empty body or lines, 404 missing product, 409 insufficient stock — all with Vietnamese messages.
 
 ## Open questions & assumptions
 
-- Chưa rõ phần nào làm trước khi có hướng dẫn tiếp theo: dựng frontend hay thêm backend inbound/outbound.
-- Giả định: tiếp tục làm việc trên nhánh `research/ai-bolt`; hướng dẫn toàn cục trong `.bolt/prompt` (JSX, Tailwind, lucide-react, alias `@/`) áp dụng cho phần frontend sắp dựng.
+- Assumed duplicate-product line merging happens before validation checks (per task wording).
+- Convention-file details (exact naming/error conventions from products controller/model) were observed but not recorded; new code assumed to mirror them exactly.
+- Next task scope unknown; no pending deploys or known blockers.
