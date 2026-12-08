@@ -2,8 +2,12 @@ import bcrypt from "bcrypt";
 import type { Request, Response, NextFunction, CookieOptions } from "express";
 import { createHash } from "node:crypto";
 import { prisma } from "../lib/prisma";
-import { signAccessToken, signRefreshToken } from "../utils/jwt";
+import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../utils/jwt";
 import { LoginSchema, RegisterSchema } from "../schemas/auth.schema";
+import { PrismaClientKnownRequestError } from "@prisma/client/runtime/client";
+import jwt from "jsonwebtoken";
+
+const { TokenExpiredError, NotBeforeError, JsonWebTokenError } = jwt;
 
 export async function register(req: Request, res: Response, next: NextFunction) {
 	const result = RegisterSchema.safeParse(req.body);
@@ -101,4 +105,107 @@ export async function login(req: Request, res: Response, next: NextFunction) {
 		},
 		accessToken: signAccessToken({ id: user.id }),
 	});
+}
+
+class RefreshTokenReuseError extends Error {}
+
+export async function refresh(req: Request, res: Response, next: NextFunction) {
+	const requestToken = req.cookies?.refreshToken;
+
+	if (!requestToken) {
+		return res.status(401).json({ message: "Không tìm thấy Refresh token" });
+	}
+
+	let userId: number | undefined;
+	try {
+		// Verify refresh token
+		const decoded = verifyRefreshToken(requestToken);
+		userId = decoded.id;
+
+		const stored = await prisma.refreshToken.findUnique({
+			where: { tokenHash: hashToken(requestToken) },
+		});
+
+		if (!stored || stored.userId !== userId) {
+			res.clearCookie("refreshToken", refreshCookieOptions);
+			return res.status(401).json({ message: "Refresh token không được lưu trong database" });
+		}
+
+		// If refresh has been replaced
+		if (stored.replacedById) {
+			throw new RefreshTokenReuseError();
+		}
+
+		// Verify user
+		const user = await prisma.user.findUnique({
+			where: { id: userId },
+		});
+
+		if (!user) {
+			res.clearCookie("refreshToken", refreshCookieOptions);
+			return res.status(401).json({ message: "Người dùng không tồn tại" });
+		}
+
+		// Rotate new refresh token
+		const newAccessToken = signAccessToken({ id: user.id });
+		const { token: newRefreshToken, exp } = signRefreshToken({ id: user.id });
+
+		await prisma.$transaction(async (tx) => {
+			const created = await tx.refreshToken.create({
+				data: {
+					userId: user.id,
+					tokenHash: hashToken(newRefreshToken), // Store the hash of the refresh token to prevent it from being stolen.
+					expiresAt: exp,
+				},
+			});
+
+			const claimed = await tx.refreshToken.updateMany({
+				where: { id: stored.id, replacedById: null },
+				data: {
+					replacedById: created.id,
+				},
+			});
+
+			if (claimed.count !== 1) {
+				// If a faster request has modified this record
+				throw new RefreshTokenReuseError(); // Throw to rollback the transaction
+			}
+		});
+
+		res.cookie("refreshToken", newRefreshToken, refreshCookieOptions);
+
+		return res.status(200).json({
+			accessToken: newAccessToken,
+		});
+	} catch (e) {
+		res.clearCookie("refreshToken", refreshCookieOptions);
+
+		if (e instanceof RefreshTokenReuseError) {
+			if (userId !== undefined) {
+				try {
+					await prisma.refreshToken.deleteMany({
+						where: { userId },
+					});
+				} catch (e) {
+					console.error("Không thu hồi được refresh token từ User", userId, e);
+				}
+			}
+			return res.status(401).json({ message: "Refresh token đã được sử dụng, vui lòng đăng nhập lại" });
+		}
+
+		if (e instanceof TokenExpiredError) {
+			return res.status(401).json({ message: "Refresh token đã hết hạn, vui lòng đăng nhập lại" });
+		}
+
+		if (e instanceof NotBeforeError) {
+			return res.status(401).json({ message: "Refresh token chưa có hiệu lực" });
+		}
+
+		if (e instanceof JsonWebTokenError) {
+			return res.status(401).json({ message: "Refresh token không hợp lệ" });
+		}
+
+		console.error(e);
+		return res.status(500).send({ message: "Lỗi server không xác định" });
+	}
 }
