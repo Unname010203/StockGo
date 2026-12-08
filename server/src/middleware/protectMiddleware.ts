@@ -1,16 +1,14 @@
 import type { Request, Response, NextFunction } from "express";
 import { verifyAccessToken } from "../utils/jwt";
-import { JsonWebTokenError } from "jsonwebtoken";
+import jwt from "jsonwebtoken";
 
-interface ProtectRequest extends Request {
-	userid: number;
-}
+const { TokenExpiredError } = jwt;
 
-export async function protect(req: ProtectRequest, res: Response, next: NextFunction) {
+export function protect(req: Request, res: Response, next: NextFunction) {
 	const authHeader = req.headers.authorization;
 
 	// Check whether the token has an invalid format
-	if (!authHeader && !authHeader?.startsWith("Bearer ")) {
+	if (!authHeader || !authHeader?.startsWith("Bearer ")) {
 		return res.status(401).json({
 			message: "Không tìm thấy Access Token hoặc Token sai định dạng",
 		});
@@ -27,10 +25,10 @@ export async function protect(req: ProtectRequest, res: Response, next: NextFunc
 	// Verify Access Token
 	try {
 		const decoded = verifyAccessToken(token);
-		req.userid = decoded.id;
+		req.userId = decoded.id;
 		next();
 	} catch (e) {
-		if (e instanceof JsonWebTokenError && e.name == "TokenExpiredError") {
+		if (e instanceof TokenExpiredError) {
 			return res.status(401).json({
 				message: "Access Token đã hết hạn",
 				code: "TOKEN_EXPIRED",
