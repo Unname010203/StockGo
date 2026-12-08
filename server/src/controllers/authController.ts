@@ -209,3 +209,21 @@ export async function refresh(req: Request, res: Response, next: NextFunction) {
 		return res.status(500).send({ message: "Lỗi server không xác định" });
 	}
 }
+
+export async function logout(req: Request, res: Response, next: NextFunction) {
+	res.clearCookie("refreshToken", refreshCookieOptions);
+
+	try {
+		const requestCookie = req.cookies?.refreshToken;
+		if (requestCookie) {
+			await prisma.refreshToken.deleteMany({
+				where: { tokenHash: hashToken(requestCookie) },
+			});
+		}
+
+		return res.status(204).send();
+	} catch (e) {
+		console.error(e);
+		return res.status(500).send({ message: "Lỗi server không xác định" });
+	}
+}

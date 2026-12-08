@@ -41,7 +41,7 @@ model RefreshToken {
   user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   replacedById Int?          @unique
-  replacedBy   RefreshToken? @relation("TokenRotation", fields: [replacedById], references: [id])
+  replacedBy   RefreshToken? @relation("TokenRotation", fields: [replacedById], references: [id], onDelete: Cascade)
   replaces     RefreshToken?  @relation("TokenRotation")
 
   @@index([userId])
