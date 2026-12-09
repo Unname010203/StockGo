@@ -227,3 +227,31 @@ export async function logout(req: Request, res: Response, next: NextFunction) {
 		return res.status(500).send({ message: "Lỗi server không xác định" });
 	}
 }
+
+export async function profile(req: Request, res: Response, next: NextFunction) {
+	if (!req.userId) {
+		return res.status(401).json({
+			message: "Không tìm thấy người dùng",
+		});
+	}
+
+	try {
+		const user = await prisma.user.findUnique({
+			where: { id: req.userId },
+			select: { id: true, name: true, email: true },
+		});
+
+		if (!user) {
+			return res.status(401).json({
+				message: "Không tìm thấy người dùng",
+			});
+		}
+
+		return res.status(200).json({
+			user,
+		});
+	} catch (e) {
+		console.error(e);
+		return res.status(500).json({ message: "Lỗi server không xác định" });
+	}
+}
