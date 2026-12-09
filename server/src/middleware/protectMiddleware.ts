@@ -11,6 +11,7 @@ export function protect(req: Request, res: Response, next: NextFunction) {
 	if (!authHeader || !authHeader?.startsWith("Bearer ")) {
 		return res.status(401).json({
 			message: "Không tìm thấy Access Token hoặc Token sai định dạng",
+			code: "TOKEN_MISSING",
 		});
 	}
 
@@ -19,6 +20,7 @@ export function protect(req: Request, res: Response, next: NextFunction) {
 	if (!token) {
 		return res.status(401).json({
 			message: "Access Token rỗng",
+			code: "TOKEN_MISSING",
 		});
 	}
 

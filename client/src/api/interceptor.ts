@@ -20,26 +20,7 @@ export function setupInterceptor(axiosInstance: AxiosInstance) {
         (error: unknown) => Promise.reject(error)
     );
 
-    let isRefreshing = false;
-    let failedQueue: {
-        resolve: (token: string) => void;
-        reject: (error: unknown) => void;
-    }[] = [];
-
-    const processQueue = (
-        error: unknown,
-        token: string | null = null
-    ): void => {
-        failedQueue.forEach((promise) => {
-            if (error) {
-                promise.reject(error);
-            } else if (token) {
-                promise.resolve(token);
-            }
-        });
-        failedQueue = [];
-    };
-
+    const SKIP_REFRESH = ["/auth/login", "/auth/register", "/auth/refresh"];
     axiosInstance.interceptors.response.use(
         (response: AxiosResponse) => response,
         async (error: unknown) => {
@@ -57,45 +38,27 @@ export function setupInterceptor(axiosInstance: AxiosInstance) {
 
             // Skip interceptor for token refresh endpoint itself
             // to avoid infinite loop when refresh token is invalid
-            if (requestUrl.includes("/auth/refresh")) {
+            if (
+                status !== 401 ||
+                error.response?.data?.code === "TOKEN_MISSING" ||
+                originalRequest._retry ||
+                SKIP_REFRESH.some((p) => requestUrl.includes(p))
+            ) {
                 return Promise.reject(error);
-            }
-
-            if (status !== 401 || originalRequest._retry) {
-                return Promise.reject(error);
-            }
-
-            if (isRefreshing) {
-                return new Promise((resolve, reject) => {
-                    failedQueue.push({
-                        resolve: (token: string) => {
-                            originalRequest.headers.Authorization = `Bearer ${token}`;
-                            resolve(axiosInstance(originalRequest));
-                        },
-                        reject,
-                    });
-                });
             }
 
             originalRequest._retry = true;
-            isRefreshing = true;
-            const setAccessToken = useAuthStore.getState().setAccessToken;
+
+            const refreshAccessToken =
+                useAuthStore.getState().refreshAccessToken;
 
             try {
-                const response = await axiosInstance.post("/auth/refresh");
-                const newToken = response.data.data.accessToken;
-
-                setAccessToken(newToken);
-                processQueue(null, newToken);
-                originalRequest.headers.Authorization = `Bearer ${newToken}`;
+                const newAccessToken = await refreshAccessToken();
+                originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
                 return axiosInstance(originalRequest);
             } catch (refreshError) {
-                processQueue(refreshError, null);
-                setAccessToken();
                 router.navigate("/login", { replace: true });
                 return Promise.reject(refreshError);
-            } finally {
-                isRefreshing = false;
             }
         }
     );

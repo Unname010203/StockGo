@@ -12,5 +12,5 @@ export interface AuthState {
 export interface AuthActions {
     register: (name: string, email: string, password: string) => Promise<any>;
     login: (email: string, password: string) => Promise<any>;
-    setAccessToken: (newAccessToken?: string) => void;
+    refreshAccessToken: () => Promise<any>;
 }

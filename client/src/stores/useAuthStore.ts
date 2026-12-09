@@ -1,8 +1,10 @@
 import { create } from "zustand";
 
-import { loginApi, registerApi } from "../api/userApi";
+import { loginApi, refreshApi, registerApi } from "../api/userApi";
 import type { AuthActions, AuthState } from "./auth.types";
 import extractApiError from "../lib/extractApiError";
+
+let refreshPromise: Promise<string> | null = null;
 
 const useAuthStore = create<AuthState & AuthActions>()((set, _: unknown) => ({
     user: null,
@@ -32,8 +34,32 @@ const useAuthStore = create<AuthState & AuthActions>()((set, _: unknown) => ({
         }
     },
 
-    setAccessToken: (newAccessToken: string = "") =>
-        set({ accessToken: newAccessToken }),
+    refreshAccessToken: async () => {
+        // Use singleton promise to avoid race-condition request
+        if (refreshPromise) {
+            return refreshPromise;
+        }
+
+        refreshPromise = (async () => {
+            try {
+                const data = await refreshApi();
+
+                if (!data.accessToken) {
+                    throw new Error("Không nhận được Access token mới");
+                }
+                set({ accessToken: data.accessToken });
+                return data.accessToken;
+            } catch (e) {
+                set({ accessToken: null, user: null });
+                const parsed = extractApiError(e);
+                throw new Error(parsed.message);
+            } finally {
+                refreshPromise = null;
+            }
+        })();
+
+        return refreshPromise;
+    },
 }));
 
 export default useAuthStore;

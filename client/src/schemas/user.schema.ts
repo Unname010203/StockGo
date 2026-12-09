@@ -41,3 +41,7 @@ export const RegisterResponseSchema = z.object({
     message: z.string(),
     user: UserSchema,
 });
+
+export const RefreshResponseSchema = z.object({
+    accessToken: z.string(),
+});
